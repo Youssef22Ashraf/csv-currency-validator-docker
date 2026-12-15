@@ -1,0 +1,9 @@
+id,customer,amount,currency
+1,Ali,150.50,AED
+2,Sara,200.00,SAR
+3,Omar,NaN,AED
+4,Mona,300.00,USD
+5,Zaid,,SAR
+6,Noor,450.25,aed
+7,Tariq,100.00,EUR
+8,Laila,99.50,SAR

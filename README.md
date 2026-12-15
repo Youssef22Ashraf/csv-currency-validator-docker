@@ -39,6 +39,8 @@ A lightweight, zero-dependency Python CLI tool packaged in Docker that reads CSV
 ├── .gitignore              # Excludes Python cache and local output artifacts
 ├── data/
 │   └── sample.csv          # Sample CSV containing both valid and invalid test cases
+├── demo/
+│   └── index.html          # Interactive UI simulator & client setup guide
 ├── tests/
 │   └── test_process_csv.py # Comprehensive unit test suite
 └── README.md               # Project documentation

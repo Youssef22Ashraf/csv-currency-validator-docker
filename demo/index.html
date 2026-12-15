@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSV Currency &amp; NaN Validator — Interactive Dashboard &amp; Client Guide</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --primary: #38bdf8;
+      --primary-foreground: #0f172a;
+      --success: #34d399;
+      --error: #f87171;
+      --link: #38bdf8;
+      --code-foreground: #e2e8f0;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --foreground: #0f172a;
+        --muted-foreground: #64748b;
+        --primary: #0284c7;
+        --primary-foreground: #ffffff;
+        --success: #059669;
+        --error: #dc2626;
+        --link: #0284c7;
+        --code-foreground: #1e293b;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-xl font-semibold tracking-tight">CSV Currency &amp; NaN Validator</h1>
+        <p class="text-sm text-[var(--muted-foreground)] mt-0.5">
+          Interactive simulator &amp; client setup guide for <code class="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">process_csv.py</code> inside Docker
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
+          Allowed: <strong class="text-[var(--foreground)]">AED, SAR</strong>
+        </span>
+        <span class="text-xs px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
+          Rejects: <strong class="text-[var(--foreground)]">NaN / Empty / Other</strong>
+        </span>
+      </div>
+    </header>
+
+    <!-- Pipeline Visualization -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+      <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-3">
+        Validation Pipeline
+      </h2>
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+        <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="font-semibold text-[var(--primary)] mb-1">1. Parse CSV</div>
+          <div class="text-[var(--muted-foreground)]">Reads UTF-8 / BOM rows &amp; checks for extra malformed columns.</div>
+        </div>
+        <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="font-semibold text-[var(--primary)] mb-1">2. NaN &amp; Empty Check</div>
+          <div class="text-[var(--muted-foreground)]">Rejects empty cells, <code class="font-mono">NaN</code>, <code class="font-mono">NA</code>, <code class="font-mono">NULL</code>, <code class="font-mono">None</code> in any column.</div>
+        </div>
+        <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="font-semibold text-[var(--primary)] mb-1">3. Currency &amp; Amount</div>
+          <div class="text-[var(--muted-foreground)]">Enforces <code class="font-mono">AED</code> or <code class="font-mono">SAR</code> and finite numeric <code class="font-mono">amount</code>.</div>
+        </div>
+        <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="font-semibold text-[var(--primary)] mb-1">4. JSON Summary</div>
+          <div class="text-[var(--muted-foreground)]">Aggregates totals by currency &amp; logs every rejected row with reason.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Total Rows</div>
+        <div id="kpi-total" class="text-2xl font-semibold tabular-nums mt-1">0</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Accepted</div>
+        <div id="kpi-accepted" class="text-2xl font-semibold tabular-nums mt-1 text-[var(--success)]">0</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Rejected</div>
+        <div id="kpi-rejected" class="text-2xl font-semibold tabular-nums mt-1 text-[var(--error)]">0</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">AED Total</div>
+        <div id="kpi-aed" class="text-2xl font-semibold tabular-nums mt-1">0.00</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 col-span-2 sm:col-span-1">
+        <div class="text-xs text-[var(--muted-foreground)]">SAR Total</div>
+        <div id="kpi-sar" class="text-2xl font-semibold tabular-nums mt-1">0.00</div>
+      </div>
+    </section>
+
+    <!-- Main Editor + JSON Output -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Left: CSV Input -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold">CSV Input (Editable)</h2>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button id="btn-reset" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:opacity-80 cursor-pointer">
+              Reset Sample
+            </button>
+            <button id="btn-add-valid" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:opacity-80 cursor-pointer">
+              + Valid AED
+            </button>
+            <button id="btn-add-nan" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:opacity-80 cursor-pointer">
+              + NaN Row
+            </button>
+            <button id="btn-add-usd" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] hover:opacity-80 cursor-pointer">
+              + USD Row
+            </button>
+          </div>
+        </div>
+        <textarea
+          id="csv-input"
+          rows="11"
+          spellcheck="false"
+          class="w-full font-mono text-xs p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+        ></textarea>
+        <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+          <span>Edit any cell above to see live validation updates.</span>
+          <label class="cursor-pointer text-[var(--link)] hover:underline">
+            Upload .csv
+            <input id="file-upload" type="file" accept=".csv,text/csv" class="hidden" />
+          </label>
+        </div>
+      </section>
+
+      <!-- Right: JSON Output -->
+      <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold">Generated JSON Summary</h2>
+          <button id="btn-copy-json" class="text-xs px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">
+            Copy JSON
+          </button>
+        </div>
+        <pre id="json-output" class="w-full flex-1 max-h-[290px] overflow-auto font-mono text-xs p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--code-foreground)]"></pre>
+      </section>
+    </div>
+
+    <!-- Row-by-Row Inspection Table -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-sm font-semibold">Row-by-Row Validation Audit</h2>
+        <div class="flex gap-1.5 text-xs">
+          <button data-filter="all" class="filter-btn px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">All</button>
+          <button data-filter="accepted" class="filter-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer">Accepted</button>
+          <button data-filter="rejected" class="filter-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer">Rejected</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+              <th class="py-2 px-3 font-medium">Line #</th>
+              <th class="py-2 px-3 font-medium">ID</th>
+              <th class="py-2 px-3 font-medium">Customer</th>
+              <th class="py-2 px-3 font-medium">Amount</th>
+              <th class="py-2 px-3 font-medium">Currency</th>
+              <th class="py-2 px-3 font-medium">Status</th>
+              <th class="py-2 px-3 font-medium">Reason</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody" class="divide-y divide-[var(--border)]"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Client Setup & Run Guide -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-[var(--border)] pb-3">
+        <div>
+          <h2 class="text-base font-semibold">Client Setup &amp; Run Guide</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Everything needed on your machine to clone, build, test, and run this task.
+          </p>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">
+          Zero pip dependencies required
+        </span>
+      </div>
+
+      <!-- Prerequisites -->
+      <div>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)] mb-2.5">
+          1. Machine Prerequisites
+        </h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+            <div class="font-semibold mb-1">Docker Desktop (Recommended)</div>
+            <p class="text-[var(--muted-foreground)]">Required to build and run the containerized validator without installing Python locally. Ensure Docker Engine is running.</p>
+          </div>
+          <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+            <div class="font-semibold mb-1">Python 3.9+ (Optional Local)</div>
+            <p class="text-[var(--muted-foreground)]">Needed only if running <code class="font-mono">process_csv.py</code> or <code class="font-mono">unittest</code> directly outside Docker.</p>
+          </div>
+          <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+            <div class="font-semibold mb-1">Git</div>
+            <p class="text-[var(--muted-foreground)]">Used to clone the project repository from GitHub to your local machine.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Clone -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            2. Clone the Repository
+          </h3>
+          <button data-copy="cmd-clone" class="copy-cmd-btn text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-80 cursor-pointer">
+            Copy
+          </button>
+        </div>
+        <pre id="cmd-clone" class="font-mono text-xs p-3 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--code-foreground)] overflow-x-auto">git clone https://github.com/Youssef22Ashraf/csv-currency-validator-docker.git
+cd csv-currency-validator-docker</pre>
+      </div>
+
+      <!-- Step 3: Docker vs Local Tabs -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Docker Flow -->
+        <div class="space-y-2 p-3.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+              3A. Run with Docker (Production)
+            </h3>
+            <button data-copy="cmd-docker" class="copy-cmd-btn text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:opacity-80 cursor-pointer">
+              Copy
+            </button>
+          </div>
+          <pre id="cmd-docker" class="font-mono text-xs p-2.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--code-foreground)] overflow-x-auto"># 1. Build the Docker image
+docker build -t csv-validator .
+
+# 2. Run using built-in sample CSV
+docker run --rm csv-validator
+
+# 3. Run with your own CSV &amp; save JSON output (PowerShell)
+docker run --rm -v "${PWD}/data:/app/data" -v "${PWD}/output:/app/output" csv-validator --input data/sample.csv --output output/summary.json</pre>
+        </div>
+
+        <!-- Python Local Flow -->
+        <div class="space-y-2 p-3.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+              3B. Run Locally &amp; Execute Tests (Python)
+            </h3>
+            <button data-copy="cmd-python" class="copy-cmd-btn text-xs px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:opacity-80 cursor-pointer">
+              Copy
+            </button>
+          </div>
+          <pre id="cmd-python" class="font-mono text-xs p-2.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--code-foreground)] overflow-x-auto"># 1. Run the validator &amp; save JSON summary
+python process_csv.py --input data/sample.csv --output output/summary.json
+
+# 2. Run the 11-case unit test suite
+python -m unittest discover -s tests -v</pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SAMPLE_CSV = `id,customer,amount,currency
+1,Ali,150.50,AED
+2,Sara,200.00,SAR
+3,Omar,NaN,AED
+4,Mona,300.00,USD
+5,Zaid,,SAR
+6,Noor,450.25,aed
+7,Tariq,100.00,EUR
+8,Laila,99.50,SAR`;
+
+    const ALLOWED_CURRENCIES = new Set(["AED", "SAR"]);
+    const NAN_STRINGS = new Set(["", "nan", "na", "n/a", "null", "none"]);
+
+    let currentFilter = "all";
+    let nextId = 9;
+
+    const csvInput = document.getElementById("csv-input");
+    const jsonOutput = document.getElementById("json-output");
+    const auditTbody = document.getElementById("audit-tbody");
+
+    function isNanOrEmpty(val) {
+      if (val === null || val === undefined) return true;
+      const cleaned = String(val).trim().toLowerCase();
+      if (NAN_STRINGS.has(cleaned)) return true;
+      const num = Number(cleaned);
+      if (cleaned !== "" && Number.isNaN(num) && cleaned === "nan") return true;
+      return false;
+    }
+
+    function parseAndValidate(text) {
+      const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim() !== "");
+      if (lines.length === 0) {
+        return { error: "CSV is empty.", rows: [], summary: {} };
+      }
+
+      const headers = lines[0].split(",").map((h) => h.trim());
+      if (!headers.includes("currency")) {
+        return { error: "Missing required 'currency' header column.", rows: [], summary: {} };
+      }
+
+      const rows = [];
+      const rejectedRows = [];
+      const countsByCurrency = { AED: 0, SAR: 0 };
+      const totalsByCurrency = { AED: 0, SAR: 0 };
+      let acceptedCount = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        const lineNum = i + 1;
+        const cells = lines[i].split(",");
+        const rowObj = {};
+        headers.forEach((h, idx) => {
+          rowObj[h] = cells[idx] !== undefined ? cells[idx] : "";
+        });
+
+        let valid = true;
+        let reason = "Valid AED/SAR transaction";
+
+        if (cells.length > headers.length) {
+          valid = false;
+          reason = "Malformed row: extra columns detected";
+        } else {
+          for (const h of headers) {
+            if (isNanOrEmpty(rowObj[h])) {
+              valid = false;
+              reason = `Missing or NaN value in column '${h}'`;
+              break;
+            }
+          }
+        }
+
+        const currency = (rowObj.currency || "").trim().toUpperCase();
+        if (valid && !ALLOWED_CURRENCIES.has(currency)) {
+          valid = false;
+          reason = `Unsupported currency '${currency}' (allowed: AED, SAR)`;
+        }
+
+        let parsedAmount = null;
+        if (valid && "amount" in rowObj) {
+          const rawAmount = rowObj.amount.trim();
+          const num = Number(rawAmount);
+          if (rawAmount === "" || Number.isNaN(num) || !Number.isFinite(num)) {
+            valid = false;
+            reason = `Non-numeric or invalid amount '${rowObj.amount}' in 'amount'`;
+          } else {
+            parsedAmount = num;
+          }
+        }
+
+        if (valid) {
+          acceptedCount++;
+          countsByCurrency[currency]++;
+          if (parsedAmount !== null) {
+            totalsByCurrency[currency] = Math.round((totalsByCurrency[currency] + parsedAmount) * 100) / 100;
+          }
+        } else {
+          rejectedRows.push({ row_number: lineNum, reason, data: rowObj });
+        }
+
+        rows.push({ lineNum, rowObj, valid, reason });
+      }
+
+      const summary = {
+        input_file: "interactive_input.csv",
+        total_rows: lines.length - 1,
+        accepted_rows: acceptedCount,
+        rejected_rows_count: rejectedRows.length,
+        counts_by_currency: countsByCurrency,
+        totals_by_currency: totalsByCurrency,
+        rejected_rows: rejectedRows
+      };
+
+      return { error: null, rows, summary };
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function render() {
+      const { error, rows, summary } = parseAndValidate(csvInput.value);
+
+      if (error) {
+        jsonOutput.textContent = JSON.stringify({ error }, null, 2);
+        auditTbody.innerHTML = `<tr><td colspan="7" class="py-4 px-3 text-[var(--error)]">${escapeHtml(error)}</td></tr>`;
+        return;
+      }
+
+      document.getElementById("kpi-total").textContent = summary.total_rows;
+      document.getElementById("kpi-accepted").textContent = summary.accepted_rows;
+      document.getElementById("kpi-rejected").textContent = summary.rejected_rows_count;
+      document.getElementById("kpi-aed").textContent = summary.totals_by_currency.AED.toFixed(2);
+      document.getElementById("kpi-sar").textContent = summary.totals_by_currency.SAR.toFixed(2);
+
+      jsonOutput.textContent = JSON.stringify(summary, null, 2);
+
+      const filtered = rows.filter((r) => {
+        if (currentFilter === "accepted") return r.valid;
+        if (currentFilter === "rejected") return !r.valid;
+        return true;
+      });
+
+      auditTbody.innerHTML = filtered
+        .map(({ lineNum, rowObj, valid, reason }) => {
+          const badge = valid
+            ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--background)] border border-[var(--success)] text-[var(--success)]">ACCEPTED</span>`
+            : `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--background)] border border-[var(--error)] text-[var(--error)]">REJECTED</span>`;
+          return `
+            <tr class="hover:bg-[var(--background)]/50">
+              <td class="py-2 px-3 font-mono text-[var(--muted-foreground)]">${lineNum}</td>
+              <td class="py-2 px-3 font-mono">${escapeHtml(rowObj.id ?? "")}</td>
+              <td class="py-2 px-3">${escapeHtml(rowObj.customer ?? "")}</td>
+              <td class="py-2 px-3 font-mono">${escapeHtml(rowObj.amount ?? "")}</td>
+              <td class="py-2 px-3 font-mono">${escapeHtml(rowObj.currency ?? "")}</td>
+              <td class="py-2 px-3">${badge}</td>
+              <td class="py-2 px-3 text-[var(--muted-foreground)]">${escapeHtml(reason)}</td>
+            </tr>
+          `;
+        })
+        .join("");
+    }
+
+    csvInput.value = SAMPLE_CSV;
+    csvInput.addEventListener("input", render);
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      csvInput.value = SAMPLE_CSV;
+      nextId = 9;
+      render();
+    });
+
+    document.getElementById("btn-add-valid").addEventListener("click", () => {
+      csvInput.value = csvInput.value.trimEnd() + `\n${nextId++},Youssef,125.00,AED`;
+      render();
+    });
+
+    document.getElementById("btn-add-nan").addEventListener("click", () => {
+      csvInput.value = csvInput.value.trimEnd() + `\n${nextId++},Karim,NaN,SAR`;
+      render();
+    });
+
+    document.getElementById("btn-add-usd").addEventListener("click", () => {
+      csvInput.value = csvInput.value.trimEnd() + `\n${nextId++},Hana,220.00,USD`;
+      render();
+    });
+
+    document.getElementById("file-upload").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        csvInput.value = ev.target.result;
+        render();
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("btn-copy-json").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(jsonOutput.textContent);
+      const btn = document.getElementById("btn-copy-json");
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = "Copy JSON"), 1500);
+    });
+
+    document.querySelectorAll(".copy-cmd-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const target = document.getElementById(btn.dataset.copy);
+        if (!target) return;
+        await navigator.clipboard.writeText(target.textContent);
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => (btn.textContent = orig), 1500);
+      });
+    });
+
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll(".filter-btn").forEach((b) => {
+          b.className =
+            b.dataset.filter === currentFilter
+              ? "filter-btn px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+              : "filter-btn px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] cursor-pointer";
+        });
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>

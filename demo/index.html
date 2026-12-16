@@ -72,7 +72,7 @@
         </div>
         <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
           <div class="font-semibold text-[var(--primary)] mb-1">3. Currency &amp; Amount</div>
-          <div class="text-[var(--muted-foreground)]">Enforces <code class="font-mono">AED</code> or <code class="font-mono">SAR</code> and finite numeric <code class="font-mono">amount</code>.</div>
+          <div class="text-[var(--muted-foreground)]">Enforces exact <code class="font-mono">AED</code> or <code class="font-mono">SAR</code> (no lowercase/spaces) &amp; finite <code class="font-mono">amount</code>.</div>
         </div>
         <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--background)]">
           <div class="font-semibold text-[var(--primary)] mb-1">4. JSON Summary</div>
@@ -343,10 +343,10 @@ python -m unittest discover -s tests -v</pre>
           }
         }
 
-        const currency = (rowObj.currency || "").trim().toUpperCase();
+        const currency = rowObj.currency || "";
         if (valid && !ALLOWED_CURRENCIES.has(currency)) {
           valid = false;
-          reason = `Unsupported currency '${currency}' (allowed: AED, SAR)`;
+          reason = `Unsupported currency '${currency}' (allowed: exact AED, SAR)`;
         }
 
         let parsedAmount = null;

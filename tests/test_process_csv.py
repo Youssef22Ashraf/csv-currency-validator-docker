@@ -19,20 +19,30 @@ class TestIsNanOrEmpty(unittest.TestCase):
 
 
 class TestValidateRow(unittest.TestCase):
-    def test_valid_aed_and_sar_case_insensitive(self):
+    def test_valid_exact_aed_and_sar(self):
         valid, reason, amount = validate_row(
-            {"id": "1", "customer": "Ali", "amount": "150.50", "currency": "aed"}
+            {"id": "1", "customer": "Ali", "amount": "150.50", "currency": "AED"}
         )
         self.assertTrue(valid)
         self.assertIsNone(reason)
         self.assertEqual(amount, 150.50)
 
         valid, reason, amount = validate_row(
-            {"id": "2", "customer": "Sara", "amount": " 200 ", "currency": " SAR "}
+            {"id": "2", "customer": "Sara", "amount": " 200 ", "currency": "SAR"}
         )
         self.assertTrue(valid)
         self.assertIsNone(reason)
         self.assertEqual(amount, 200.0)
+
+    def test_rejects_lowercase_and_whitespace_currency(self):
+        for bad_curr in ["aed", "sar", " AED ", "SAR ", " Aed"]:
+            with self.subTest(bad_curr=bad_curr):
+                valid, reason, amount = validate_row(
+                    {"id": "2b", "customer": "Noor", "amount": "100.00", "currency": bad_curr}
+                )
+                self.assertFalse(valid)
+                self.assertIn("Unsupported currency", reason)
+                self.assertIsNone(amount)
 
     def test_rejects_nan_in_any_column(self):
         valid, reason, amount = validate_row(
@@ -83,19 +93,20 @@ class TestProcessCsv(unittest.TestCase):
         csv_content = (
             "id,customer,amount,currency\n"
             "1,Ali,100.25,AED\n"
-            "2,Sara,250.75,sar\n"
+            "2,Sara,250.75,SAR\n"
             "3,Omar,NaN,AED\n"
             "4,Mona,300.00,USD\n"
             "5,Zaid,,SAR\n"
             "6,Noor,abc,AED\n"
             "7,Tariq,50.00,AED,EXTRA_COL\n"
+            "8,Hana,75.00,aed\n"
         )
         path = self._write_temp_csv(csv_content)
         summary = process_csv(path)
 
-        self.assertEqual(summary["total_rows"], 7)
+        self.assertEqual(summary["total_rows"], 8)
         self.assertEqual(summary["accepted_rows"], 2)
-        self.assertEqual(summary["rejected_rows_count"], 5)
+        self.assertEqual(summary["rejected_rows_count"], 6)
         self.assertEqual(summary["counts_by_currency"], {"AED": 1, "SAR": 1})
         self.assertEqual(summary["totals_by_currency"], {"AED": 100.25, "SAR": 250.75})
 
@@ -105,6 +116,7 @@ class TestProcessCsv(unittest.TestCase):
         self.assertIn("Missing or NaN value in column 'amount'", reasons[2])
         self.assertIn("Non-numeric amount 'abc'", reasons[3])
         self.assertIn("Malformed row: extra columns detected", reasons[4])
+        self.assertIn("Unsupported currency 'aed'", reasons[5])
 
     def test_utf8_bom_support(self):
         csv_content = "id,customer,amount,currency\n1,Ali,10.00,AED\n"

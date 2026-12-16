@@ -21,7 +21,8 @@ A lightweight, zero-dependency Python CLI tool packaged in Docker that reads CSV
 
 - **Zero External Dependencies**: Built purely with Python's standard library (`csv`, `json`, `math`, `argparse`, `pathlib`) for fast Docker builds and minimal image size (`python:3.12-slim`).
 - **Strict NaN & Missing Value Detection**: Rejects rows with empty cells, `NaN`, `NA`, `N/A`, `NULL`, `None`, or floating-point `NaN` in any column.
-- **Currency Whitelist (`AED` / `SAR`)**: Accepts only `AED` and `SAR` (case-insensitive, trimmed of whitespace). Any other currency (e.g., `USD`, `EUR`, `EGP`) is rejected with a clear reason.
+- **Strict Currency Whitelist (`AED` / `SAR`)**: Accepts only exact uppercase `AED` and `SAR` with no leading/trailing whitespace. Any lowercase (`aed`), padded (`" SAR "`), or other currency (e.g., `USD`, `EUR`, `EGP`) is rejected with a clear reason.
+- **Non-Root Docker Execution**: The container runs as a dedicated unprivileged user (`appuser`) instead of `root` following container security best practices.
 - **Numeric Amount Validation**: Ensures the `amount` column contains a valid finite number (rejects text like `"abc"` or `"inf"` / `"-inf"`).
 - **Malformed Row Protection**: Detects and rejects CSV rows that contain extra/unexpected columns.
 - **UTF-8 BOM Support**: Reads files exported from Excel (`utf-8-sig`) without header corruption.
@@ -53,10 +54,10 @@ A lightweight, zero-dependency Python CLI tool packaged in Docker that reads CSV
 | Case | Example Input | Outcome | Reason / Behavior |
 | :--- | :--- | :--- | :--- |
 | **Valid `AED` / `SAR`** | `1,Ali,150.50,AED` | **Accepted** | Added to `accepted_rows`, `counts_by_currency`, and `totals_by_currency`. |
-| **Lowercase / Whitespace Currency** | `6,Noor,450.25, aed ` | **Accepted** | Normalized to uppercase (`AED`) and trimmed before validation. |
+| **Lowercase / Whitespace Currency** | `6,Noor,450.25,aed` | **Rejected** | Flagged as `Unsupported currency 'aed' (allowed: exact AED, SAR)`. |
 | **Explicit `NaN` Value** | `3,Omar,NaN,AED` | **Rejected** | Flagged as `Missing or NaN value in column 'amount'`. |
 | **Empty Cell / `NULL` / `NA`** | `5,Zaid,,SAR` | **Rejected** | Empty strings, `NA`, `N/A`, `NULL`, `None` in any column are rejected. |
-| **Unsupported Currency** | `4,Mona,300.00,USD` | **Rejected** | Flagged as `Unsupported currency 'USD' (allowed: AED, SAR)`. |
+| **Unsupported Currency** | `4,Mona,300.00,USD` | **Rejected** | Flagged as `Unsupported currency 'USD' (allowed: exact AED, SAR)`. |
 | **Non-Numeric or Infinite Amount** | `6,Noor,abc,AED` | **Rejected** | Flagged as `Non-numeric amount 'abc' in 'amount'` (or invalid numeric for `inf`). |
 | **Malformed Row (Extra Columns)** | `7,Tariq,50.00,AED,EXTRA` | **Rejected** | Flagged as `Malformed row: extra columns detected`. |
 | **Missing File / Empty CSV / Missing Header** | `missing.csv` | **Error** | Raises `FileNotFoundError` or `ValueError` with a clear diagnostic message. |
@@ -71,14 +72,14 @@ Running the script on `data/sample.csv` produces:
 {
   "input_file": "data/sample.csv",
   "total_rows": 8,
-  "accepted_rows": 4,
-  "rejected_rows_count": 4,
+  "accepted_rows": 3,
+  "rejected_rows_count": 5,
   "counts_by_currency": {
-    "AED": 2,
+    "AED": 1,
     "SAR": 2
   },
   "totals_by_currency": {
-    "AED": 600.75,
+    "AED": 150.5,
     "SAR": 299.5
   },
   "rejected_rows": [
@@ -94,7 +95,7 @@ Running the script on `data/sample.csv` produces:
     },
     {
       "row_number": 5,
-      "reason": "Unsupported currency 'USD' (allowed: AED, SAR)",
+      "reason": "Unsupported currency 'USD' (allowed: exact AED, SAR)",
       "data": {
         "id": "4",
         "customer": "Mona",
@@ -113,8 +114,18 @@ Running the script on `data/sample.csv` produces:
       }
     },
     {
+      "row_number": 7,
+      "reason": "Unsupported currency 'aed' (allowed: exact AED, SAR)",
+      "data": {
+        "id": "6",
+        "customer": "Noor",
+        "amount": "450.25",
+        "currency": "aed"
+      }
+    },
+    {
       "row_number": 8,
-      "reason": "Unsupported currency 'EUR' (allowed: AED, SAR)",
+      "reason": "Unsupported currency 'EUR' (allowed: exact AED, SAR)",
       "data": {
         "id": "7",
         "customer": "Tariq",

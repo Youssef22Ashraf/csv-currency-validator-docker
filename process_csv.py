@@ -39,12 +39,12 @@ def validate_row(
         if is_nan_or_empty(val):
             return False, f"Missing or NaN value in column '{col}'", None
 
-    # 2. Reject if currency is not AED or SAR
-    currency = row.get(currency_col, "").strip().upper()
+    # 2. Reject if currency is not exact 'AED' or 'SAR' (no lowercase or whitespace)
+    currency = row.get(currency_col, "")
     if currency not in ALLOWED_CURRENCIES:
         return (
             False,
-            f"Unsupported currency '{currency}' (allowed: AED, SAR)",
+            f"Unsupported currency '{currency}' (allowed: exact AED, SAR)",
             None,
         )
 
@@ -116,7 +116,7 @@ def process_csv(
                 continue
 
             accepted_count += 1
-            currency = row[currency_col].strip().upper()
+            currency = row[currency_col]
             counts_by_currency[currency] += 1
             if parsed_amount is not None:
                 totals_by_currency[currency] = round(
